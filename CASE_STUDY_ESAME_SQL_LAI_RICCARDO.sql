@@ -1,0 +1,281 @@
+/* TASK_2 Descrivi la struttura delle tabelle che reputi utili e sufficienti a modellare lo scenario proposto tramite la sintassi DDL. 
+Implementa fisicamente le tabelle utilizzando il DBMS SQL Server(o altro).*/ 
+
+CREATE DATABASE Musicgroup6;                                          /* CREO DATABASE */
+USE Musicgroup6;                                                      /* AVVIO L'UTILIZZO DEL DATABASE */
+
+/* CREO LE TABELLE E LE COLONNE CON NOME E TIPOLOGIA DEL CONTENUTO */
+
+CREATE TABLE Categoria (
+ID_CATEGORIA INT PRIMARY KEY,                                        
+NOME_CATEGORIA VARCHAR(50)); 
+
+SELECT * FROM Categoria;
+
+CREATE TABLE Prodotto (
+ID_PRODOTTO INT PRIMARY KEY,
+NOME_PRODOTTO VARCHAR(50),
+DESCRIZIONE VARCHAR(100),
+ID_CATEGORIA INT,
+FOREIGN KEY (ID_CATEGORIA) REFERENCES Categoria(ID_CATEGORIA)
+);
+
+SELECT * FROM Prodotto;
+
+CREATE TABLE AreaGeo (
+ID_AREA_GEO INT PRIMARY KEY,
+NOME_AREA_GEO VARCHAR(50));
+
+SELECT * FROM AreaGeo;
+
+CREATE TABLE Nazione (
+ID_NAZIONE INT PRIMARY KEY,
+NOME_NAZIONE VARCHAR(50),
+ID_AREA_GEO INT,
+FOREIGN KEY (ID_AREA_GEO) REFERENCES AreaGeo(ID_AREA_GEO));
+
+SELECT * FROM Nazione;
+
+CREATE TABLE Vendite (
+ID_VENDITE INT PRIMARY KEY,
+DATA_VENDITA DATE,
+PREZZO DECIMAL(10,2),
+QUANTITA INT,
+ID_PRODOTTO INT,
+ID_NAZIONE INT,
+FOREIGN KEY (ID_PRODOTTO) REFERENCES Prodotto(ID_PRODOTTO),
+FOREIGN KEY (ID_NAZIONE) REFERENCES Nazione(ID_NAZIONE));
+
+SELECT * FROM Vendite;
+
+/* Task 3: Popola le tabelle utilizzando dati a tua discrezione 
+(sono sufficienti pochi record per tabella */
+
+
+/* INSERISCO I RECORD NELLE TABELLE SEGUENDO L'ORDINE DELLE COLONNE CREATE IN PRECEDENZA */
+
+INSERT INTO Categoria VALUES 
+(1,'Condensatore'), 
+(2,'Acustiche'), 
+(3,'Esterna');
+
+SELECT * FROM Categoria;
+
+INSERT INTO Prodotto VALUES 
+(1,'Microfono','Akg',1), 
+(2,'Casse','Spettacolous',2),
+(3,'Scheda_Audio','Shure',3);
+
+SELECT * FROM Prodotto;
+
+INSERT INTO AreaGeo VALUES 
+(1,'Europa'), 
+(2,'Africa'),
+(3,'America');
+
+SELECT * FROM AreaGeo;
+
+INSERT INTO Nazione VALUES 
+(1,'Italia',1), 
+(2,'Egitto',2),
+(3,'Miami',3);
+
+SELECT * FROM Nazione;
+
+INSERT INTO Vendite VALUES 
+(1,'2025-01-22',50.00,3,1,1), 
+(2,'2024-03-07',200.00,1,2,2),
+(3,'2025-10-13',37.00,3,3,3);
+
+SELECT * FROM Vendite;
+
+/* TASK_4 1) Verificare che i campi definiti come PK siano univoci. In altre parole, 
+scrivi una query per determinare l’univocità dei valori di ciascuna PK 
+(una query per tabella implementata).*/
+
+/* APPROCCIO: DALLA TABELLA () SELEZIONA LA COLONNA DA () E CONTA QUANTE VOLTE COMPARE (COUNT)
+              RAGGRUPPA I RISULTATI PER COLONNA () (GROUP BY)
+              FILTRA SOLO I GRUPPI CON RISULTATO MAGGIORE DI 1 (HAVING COUNT(*) > 1) */
+
+SELECT ID_CATEGORIA, 
+COUNT(*) AS RICORRENZE
+FROM Categoria
+GROUP BY ID_CATEGORIA
+HAVING COUNT(*) > 1;
+
+SELECT ID_PRODOTTO, 
+COUNT(*) AS RICORRENZE
+FROM Prodotto
+GROUP BY ID_PRODOTTO
+HAVING COUNT(*) > 1;
+
+SELECT ID_AREA_GEO, 
+COUNT(*) AS RICORRENZE
+FROM AreaGeo
+GROUP BY ID_AREA_GEO 
+HAVING COUNT(*) > 1; 
+
+SELECT ID_NAZIONE, 
+COUNT(*) AS RICORRENZE
+FROM Nazione
+GROUP BY ID_NAZIONE
+HAVING COUNT(*) > 1; 
+
+SELECT ID_VENDITE, 
+COUNT(*) AS RICORRENZE
+FROM Vendite
+GROUP BY ID_VENDITE
+HAVING COUNT(*) > 1; 
+
+/* TASK_4 2) Esporre l’elenco delle transazioni indicando nel result set il codice documento, la data, il nome del prodotto, 
+la categoria del prodotto, il nome dello stato, 
+il nome della regione di vendita e un campo booleano valorizzato in base alla condizione 
+che siano passati più di 180 giorni dalla data vendita o meno (>180 -> True, <= 180 -> False).*/
+
+/* APPROCCIO: DALLA TABELLA () SELEZIONA I CAMPI RICHIESTI () COLLEGO LE TABELLE CON JOIN ON TRAMITE FK CHE LE COLLEGANO.
+              CALCOLATO IL NUMERO DI GIORNI TRA LA DATA ATTUALE E LA DATA DI VENDITA (DATEDIFF)
+              RESTITUISCE ‘VERO’ SE SONO PASSATI PIÙ DI 180 GIORNI DALLA DATA DI VENDITA, ALTRIMENTI ‘FALSO’ (IF) */
+              
+SELECT 
+    V.ID_VENDITE AS Codice_Vendita,
+    V.DATA_VENDITA AS Data_Vendita,
+    P.NOME_PRODOTTO AS Nome_Prodotto,   
+    C.NOME_CATEGORIA AS Categoria_Prodotto,      
+    N.NOME_NAZIONE AS Nazione,
+    A.NOME_AREA_GEO AS Area_Geografica,
+    IF(DATEDIFF(CURDATE(), V.DATA_VENDITA) > 180, 'Vero', 'Falso') AS Oltre180Giorni
+FROM Vendite AS V
+JOIN Prodotto AS P ON V.ID_PRODOTTO = P.ID_PRODOTTO
+JOIN Categoria AS C ON P.ID_CATEGORIA = C.ID_CATEGORIA
+JOIN Nazione AS N ON V.ID_NAZIONE = N.ID_NAZIONE
+JOIN AreaGeo AS A ON N.ID_AREA_GEO = A.ID_AREA_GEO;
+
+/* TASK_4 3) Esporre l’elenco dei prodotti che hanno venduto, in totale, 
+una quantità maggiore della media delle vendite realizzate nell’ultimo anno censito. 
+(ogni valore della condizione deve risultare da una query e non deve essere inserito a mano). 
+Nel result set devono comparire solo il codice prodotto e il totale venduto.                                       -----(AIUTO DI SALVATORE) */ 
+
+/* APPROCCIO: DALLA TABELLA () SELEZIONA LA COLONNA () E CALCOLA IL TOTALE VENDUTO (PREZZO * QUANTITÀ) 
+              PER OTTENERE SOLO LE VENDITE DELL’ULTIMO ANNO DISPONIBILE (USANDO YEAR(DATA_VENDITA) = MAX(YEAR(DATA_VENDITA)
+              RAGGRUPPA I RISULTATI PER PRODOTTO E 
+              FILTRA SOLO I PRODOTTI CHE HANNO UNA QUANTITÀ TOTALE VENDUTA MAGGIORE O UGUALE ALLA MEDIA GENERALE DELLE VENDITE (HAVING) */
+
+SELECT 
+    V.ID_PRODOTTO,
+   SUM(PREZZO*QUANTITA) AS Totale_Venduto
+FROM Vendite AS V
+WHERE YEAR(DATA_VENDITA) = (SELECT MAX(YEAR(DATA_VENDITA)) FROM VENDITE) 
+GROUP BY V.ID_PRODOTTO 
+HAVING SUM(V.QUANTITA) >= (SELECT AVG(QUANTITA) FROM VENDITE); 
+
+/* TASK_4 4) Esporre l’elenco dei soli prodotti venduti e per ognuno di questi il fatturato totale per anno. */
+
+/* APPROCCIO: DALLA TABELLE () COLLEGATE ATTRAVERSO LA FK IN COMUNE () TRAMITE LA JOIN,
+              SELEZIONA LE COLONNE ()
+              CALCOLA L’ANNO DI RIFERIMENTO DELLA VENDITA (USANDO YEAR(DATA_VENDITA)) RINOMINANDOLA 
+              CALCOLA IL FATTURATO TOTALE PER OGNI PRODOTTO IN BASE A (PREZZO * QUANTITÀ) (SUM)
+              RAGGRUPPA I RISULTATI PER () CON UN (GROUP BY) E VISUALIZZA SOLO I PRODOTTI CHE HANNO REGISTRATO ALMENO 1 VENDITA */
+
+SELECT P.ID_PRODOTTO,
+       P.NOME_PRODOTTO,
+YEAR   (V.DATA_VENDITA) AS Anno,
+SUM(V.PREZZO * V.QUANTITA) AS Totale_Fatturato
+FROM Prodotto AS P
+JOIN Vendite AS V ON P.ID_PRODOTTO = V.ID_PRODOTTO 
+GROUP BY P.NOME_PRODOTTO, 
+         P.ID_PRODOTTO,
+YEAR     (V.DATA_VENDITA);
+
+/* TASK_4 5) Esporre il fatturato totale per stato per anno. Ordina il risultato per data e per fatturato decrescente.*/
+
+/* APPROCCIO: DALLE TABELLE () COLLEGATE ATTRAVERSO LE FK (JOIN) SELEZIONA LE COLONNE ()
+              CALCOLA IL FATTURATO TOTALE PER STATO E PER ANNO (USANDO SUM(PREZZO * QUANTITÀ))
+              RAGGRUPPA I RISULTATI PER () (GROUP BY)
+              ORDINA I RISULTATI IN BASE AD UN ORDINE (DECRESCENTE) DESC */
+
+SELECT P.ID_PRODOTTO,
+       P.NOME_PRODOTTO,
+       N.NOME_NAZIONE,
+YEAR   (V.DATA_VENDITA) AS Anno,
+SUM(V.PREZZO * V.QUANTITA) AS Totale_Fatturato
+FROM Prodotto AS P
+JOIN Vendite AS V ON P.ID_PRODOTTO = V.ID_PRODOTTO
+JOIN Nazione AS N ON V.ID_NAZIONE = N.ID_NAZIONE
+GROUP BY P.NOME_PRODOTTO, 
+         P.ID_PRODOTTO,
+         N.NOME_NAZIONE,
+YEAR     (V.DATA_VENDITA)
+ORDER BY YEAR (V.DATA_VENDITA), 
+              Totale_Fatturato DESC;
+              
+/* TASK_4 6) Rispondere alla seguente domanda: qual è la categoria di articoli maggiormente richiesta dal mercato?.*/
+
+/* APPROCCIO: DALLE TABELLE () COLLEGATE TRAMITE FK CON LA JOIN, SELEZIONA IL NOME DELLA COLONNA ()
+              CALCOLA LA SOMMA DELLE QUANTITÀ VENDUTE PER OGNI CATEGORIA (SUM) RINOMINANDOLA 
+              RAGGRUPPA I RISULTATI PER () (GROUP BY)
+              ORDINA LE CATEGORIE IN ORDINE DECRESCENTE IN BASE AL TOTALE VENDUTO (ORDER BY)
+              LA CATEGORIA CON IL VALORE PIÙ ALTO SARÀ QUELLA MAGGIORMENTE RICHIESTA DAL MERCATO */
+SELECT 
+       C.NOME_CATEGORIA,
+       SUM(V.QUANTITA) AS Totale_Venduto
+FROM Prodotto AS P
+JOIN Vendite AS V ON P.ID_PRODOTTO = V.ID_PRODOTTO
+JOIN Categoria AS C ON P.ID_CATEGORIA = C.ID_CATEGORIA
+GROUP BY C.NOME_CATEGORIA
+ORDER BY Totale_Venduto DESC;
+
+/*TASK_4 7)	Rispondere alla seguente domanda: quali sono i prodotti invenduti? Proponi due approcci risolutivi differenti.*/
+
+/* APPROCCIO: DALLA TABELLA () INDIVIDUARE I PRODOTTI CHE NON SONO MAI STATI VENDUTI TRAMITE UNA CONDIZIONE (WHERE)
+              IL CONFRONTO AVVIENE TRA PRODOTTI PRESENTI NELLA TABELLA (PRODOTTO) CON QUELLI (NON) PRESENTI NELLA TABELLA (VENDITE)
+              LA CONDIZIONE RICHIAMA LA VISUALIZZAZIONE DEI SOLI PRODOTTI PRESENTI NELLA TABELLA (PRODOTTI) MA NON IN QUELLA DELLE (VENDITE) (NOT IN)
+              IN QUESTO MODO SI OTTENGONO I PRODOTTI INVENDUTI */
+
+/*HO DOVUTO AGGIUNGERE UN NUOVO ARTICOLO IN 'PRODOTTO' MA NON IN 'VENDITE' IN MODO CHE  IL SISTEMA RICONOSCESSE IN AUTOMATICO LA 'NON VENDITA */
+-- NON RIESCO A REALIZZARE UN SECONDO APPROCCIO RISOLUTIVO. 
+
+INSERT INTO Prodotto 
+VALUES (4, 'Cuffie', 'Sony WH-1000XM5', 1);              
+
+SELECT 
+    ID_PRODOTTO,
+    NOME_PRODOTTO
+FROM Prodotto
+WHERE ID_PRODOTTO NOT IN (SELECT ID_PRODOTTO FROM Vendite );
+
+SELECT *
+FROM Prodotto;
+
+/*TASK_4 8) Creare una vista sui prodotti in modo tale da esporre una “versione denormalizzata” delle informazioni utili 
+(codice prodotto, nome prodotto, nome categoria) */
+
+/* APPROCCIO: CREAO UNA VISTA (VIEW) CHIAMATA "VISTA_PRODOTTI" CHE UNISCA E VISUALIZZI DATI DA PIU TABELLE. 
+   LA VISUALIZZAZIONE AVVIENE ATTRAVERSO LA JOIN TRA TABELLE DI RIFERIMENTO JOIN E LA LORO FK DI COLLEGAMENTO. */
+
+CREATE VIEW VISTA_PRODOTTI AS
+SELECT 
+    P.ID_PRODOTTO AS CODICE_PRODOTTO,
+    P.NOME_PRODOTTO AS NOME_PRODOTTO,
+    C.NOME_CATEGORIA AS NOME_CATEGORIA
+FROM PRODOTTO AS P
+JOIN CATEGORIA AS C ON P.ID_CATEGORIA = C.ID_CATEGORIA;
+
+SELECT * FROM VISTA_PRODOTTI;
+
+/* TASK_4 9) Creare una vista per le informazioni geografiche */
+
+/* APPROCCIO: CREARE UNA VISTA (VIEW) CHIAMATA "INFO_GEOGRAFICHE" CHE UNISCA E VISUALIZZI DATI DA PIU TABELLE.
+   LA VISUALIZZAZIONE AVVIENE ATTRAVERSO LA JOIN TRA TABELLE DI RIFERIMENTO JOIN E LA LORO FK DI COLLEGAMENTO. */
+
+CREATE VIEW INFO_GEOGRAFICHE AS
+SELECT A.ID_AREA_GEO,
+       A.NOME_AREA_GEO,
+       N.NOME_NAZIONE
+FROM AreaGeo AS A 
+JOIN Nazione AS N ON A.ID_AREA_GEO = N.ID_AREA_GEO;
+
+SELECT * FROM INFO_GEOGRAFICHE;
+
+
+
+
